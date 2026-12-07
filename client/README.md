@@ -1,12 +1,18 @@
-# React + Vite
+# GramOS Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite Progressive Web App (PWA) for **GramOS**.
 
-Currently, two official plugins are available:
+## Features
+- Role-protected dashboards for Farmers, Retailers, Consumers, and Workers (`src/App.jsx`)
+- Multilingual interface powered by `i18next` (`public/locales/{bn,en,gu,hi,mr,ta,te}`)
+- QR code generation and camera/image scanning (`qrcode.react`, `html5-qrcode`, `qr-scanner`)
+- Live WebSocket updates (`socket.io-client`) and crop quality inspection (`src/lib/groq.js`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Scripts
+```bash
+npm install
+npm run dev      # Start Vite dev server on http://localhost:5173
+npm run build    # Build production bundle
+npm run lint     # Run ESLint
+npm run preview  # Preview built bundle
+```
