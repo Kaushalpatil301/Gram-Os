@@ -1,120 +1,79 @@
 # GramOS
 
-**GramOS** is a full-stack, role-based agritech marketplace and rural supply-chain platform. It connects farmers, retailers, consumers, and rural workers with QR-backed produce traceability, real-time Socket.IO updates, Razorpay checkout verification, regional market intelligence, and a multilingual voice/text advisory assistant (**GramBot**).
+Role-based agritech marketplace with QR supply-chain traceability, live Socket.IO updates, Razorpay payments, and a multilingual voice/text advisory assistant (**GramBot**).
+
+**Stack:** React 19 · Vite · Tailwind CSS · Node.js · Express 5 · MongoDB · Mongoose · Socket.IO · Razorpay · Cloudinary · Twilio · Gemini / Groq / Dialogflow · i18next  
+**Docs:** [Architecture](docs/architecture.md) · [API Reference](docs/api.md) · [Client Guide](client/README.md) · [Server Guide](server/README.md) · [GitHub About Metadata](.github/ABOUT.md)
 
 ---
 
-## Key Capabilities
-
-- **Role-Based Dashboards & RBAC:** Dedicated workflows and protected routes for `farmer`, `retailer`, `consumer`, and `villager` (worker) accounts backed by JWT authentication.
-- **QR Supply-Chain Traceability:** Generates and scans batch QR codes (`qrcode.react`, `html5-qrcode`, `qr-scanner`) linking produce batches from farm harvest through retail and consumer verification (`/track/:batchId`).
-- **Real-Time Pricing & Voice Bridge:** Uses Socket.IO (`server/src/index.js`) for live event updates and bridges Twilio voice interactions (`POST /voice`, `POST /voice/process`) directly to connected clients.
-- **Razorpay Payment Integration:** Implements server-side order creation (`POST /api/v1/marketplace/create-order`) and HMAC-SHA256 signature verification (`POST /api/v1/marketplace/verify-payment`).
-- **Multilingual AI Advisory & Market Intelligence:** Combines i18next localization (`en`, `hi`, `mr`, `bn`, `gu`, `ta`, `te`), crop image analysis (`groq-sdk`), conversational/voice assistance (`@google/generative-ai`, Dialogflow), and produce price/yield intelligence (`server/src/utils/pricePredictor.js`, `forecasting.js`, `marketIntelligence.js`).
-
----
-
-## Architecture Overview
-
-```mermaid
-flowchart LR
-    UI["Client PWA (React 19 + Vite + i18next)"] -->|REST API / JWT| API["Express 5 API (server/src/app.js)"]
-    UI <-->|WebSockets| WS["Socket.IO Server (server/src/index.js)"]
-    API --> DB[("MongoDB (Mongoose)")]
-    API --> CLOUD["Cloudinary Media Storage"]
-    API --> RZP["Razorpay Orders & HMAC Verification"]
-    TW["Twilio Voice Webhooks"] -->|Speech Gather| API
-    UI & API <--> AI["LLM & Voice Services (Gemini / Groq / Dialogflow)"]
-```
-
----
-
-## Repository Structure
+## Architecture & Flow
 
 ```text
-Gram-Os/
-├── client/                 # React 19 + Vite PWA frontend (role dashboards, QR tools, i18n)
-│   ├── public/locales/     # Translations (bn, en, gu, hi, mr, ta, te)
-│   ├── src/
-│   │   ├── auth/           # Authentication UI and helpers
-│   │   ├── cnn/            # Crop inspection view
-│   │   ├── consumer/       # Consumer marketplace and product tracking views
-│   │   ├── farmer/         # Farmer inventory, produce listing, and analytics views
-│   │   ├── phone/          # Interactive voice/phone simulation interface
-│   │   ├── product/        # Shared product & batch traceability views (/track/:batchId)
-│   │   ├── retailer/       # Retailer procurement and forecasting views
-│   │   ├── worker/         # Rural jobs, schemes, and skill modules view
-│   │   ├── contexts/       # Socket.IO and profile/produce React contexts
-│   │   └── lib/            # API, Groq Vision, Razorpay, geolocation, and voice helpers
-├── server/                 # Express 5 + Mongoose + Socket.IO backend
-│   ├── data/               # Agricultural crop info, yield datasets, and produce catalog
-│   ├── src/
-│   │   ├── controllers/    # Auth, inventory, job, loan, market, marketplace, product, profile
-│   │   ├── db/             # MongoDB connection setup
-│   │   ├── middlewares/    # JWT verification and request guards
-│   │   ├── models/         # Mongoose schemas (User, Product, Profile, Job, Loan, Villager)
-│   │   ├── routes/         # Versioned /api/v1/* Express routers
-│   │   └── utils/          # Price prediction, forecasting, market intelligence, Cloudinary, mail
-│   ├── pay.js              # Standalone payment utility entrypoint
-│   ├── server.js           # Standalone multilingual AgriBot/Dialogflow/Gemini server
-│   └── transactions.js     # Transaction inspection utility
-├── docs/                   # Architecture guide and REST API reference
-├── vercel.json             # Vercel SPA rewrite configuration
-├── CONTRIBUTING.md
-└── LICENSE
+React 19 PWA (i18next: bn, en, gu, hi, mr, ta, te | QR Scanner & Generator)
+  ├──▶ REST API (/api/v1/*) ──▶ Express 5 (JWT Auth + Multer/Cloudinary)
+  │                               ├──▶ MongoDB / Mongoose (User, Product, Profile, Job, Loan, Villager)
+  │                               ├──▶ Market & Price Engine (CSV/JSON datasets + predictors)
+  │                               └──▶ Razorpay Orders + HMAC-SHA256 Signature Verification
+  ├──▶ WebSockets ◀───────────▶ Socket.IO Server (attached to HTTP server in src/index.js)
+  │                               ▲
+  │                               └── Twilio Voice Webhooks (/voice -> /voice/process -> twilio_speech)
+  └──▶ AI Advisories ──────────▶ Groq Vision (client) + Gemini / Dialogflow Chatbot (server/server.js)
 ```
 
----
-
-## Tech Stack
-
-- **Frontend:** React 19, Vite, Tailwind CSS v4, React Router v7, i18next, Socket.IO Client, Recharts, Chart.js, jsPDF, `qrcode.react`, `html5-qrcode`, `groq-sdk`, Firebase
-- **Backend:** Node.js, Express 5, MongoDB, Mongoose, Socket.IO, Razorpay, Cloudinary, Twilio, Multer, JWT, bcrypt, Nodemailer, `@google/generative-ai`, Dialogflow
+- **Role-Segmented Workspaces:** Enforces role boundaries via `ProtectedRoute` (`farmer`, `retailer`, `consumer`, `villager`) and JWT middleware (`verifyJWT`).
+- **QR Supply-Chain Traceability:** Generates batch QR tags (`qrcode.react`) and scans batches (`html5-qrcode`, `qr-scanner`) routed to `/track/:batchId` and `/product/:id`.
+- **Voice-to-UI Bridge:** Twilio `/voice/process` webhooks emit `twilio_speech` over Socket.IO to connected clients and hold open up to `12s` for bot replies.
 
 ---
 
-## Getting Started
+## Key Engineering Decisions & Trade-offs
 
-### 1. Clone the Repository
+- **Socket.IO Shared HTTP Server vs. Separate WebSocket Service:** Attaching `io` directly to Express's `httpServer` (`app.set("io", io)`) lets Twilio HTTP webhooks push speech events straight to active frontend sessions without extra message brokers. Scaling horizontally later would require adding a Socket.IO Redis adapter.
+- **Server-Side Razorpay HMAC Verification:** Order amounts are converted to paise on the server and verified via `crypto.createHmac("sha256", RAZORPAY_KEY_SECRET)` rather than trusting client payment callbacks.
+- **Modular Utility Scripts vs. Monolithic Server:** Dedicated entrypoints (`src/index.js` for the main API + Socket.IO, `server.js` for the Dialogflow/Gemini chatbot) isolate heavy NLP dependencies from core CRUD paths.
+- **Remaining Limitations:** `client/src/lib/groq.js` currently initializes `groq-sdk` with `dangerouslyAllowBrowser: true` for rapid prototyping; moving that call behind a backend proxy route is recommended before public production scale.
+
+---
+
+## Quick Start (Local Setup)
+
+### 1. Clone and Configure Environment
 ```bash
-git clone https://github.com/Kaushalpatil301/Gram-Os.git
-cd Gram-Os
+git clone https://github.com/Kaushalpatil301/GramOS.git
+cd GramOS
 ```
+Create `server/.env` with `MONGODB_URI`, `CORS_ORIGIN`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLOUDINARY_*`, and `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` (plus optional `VITE_API_BASE_URL` and `VITE_GROQ_API_KEY` in `client/.env`).
 
-### 2. Backend Setup
+### 2. Start Backend API & Socket.IO Server
 ```bash
 cd server
 npm install
-npm run dev       # Starts API + Socket.IO server on http://localhost:8000
+npm run dev              # Starts Express + Socket.IO on http://localhost:8000
+# Optional standalone AgriBot service: npm run chatbot
 ```
 
-Additional server scripts in `server/package.json`:
+### 3. Start Frontend PWA (New Terminal)
 ```bash
-npm run chatbot   # Starts the standalone AgriBot service (server.js)
-npm start         # Production entrypoint (node src/index.js)
-```
-
-### 3. Frontend Setup
-```bash
-cd client
+cd ../client
 npm install
-npm run dev       # Starts Vite dev server on http://localhost:5173
+npm run dev              # Starts Vite dev server on http://localhost:5173
 ```
 
 ---
 
-## Documentation
+## Benchmarks / Verification
 
-- [System Architecture](docs/architecture.md)
-- [REST & Webhook API Reference](docs/api.md)
-- [Client Guide](client/README.md) · [Server Guide](server/README.md)
+- **Frontend Quality Checks:** ESLint configuration (`client/eslint.config.js`) and Vite production bundling (`npm run build`) validate all role dashboards, localization bundles across 7 languages, and PWA assets (`vercel.json`).
+- **API & Payment Verification:** Covers authenticated `/api/v1/*` routes (`auth`, `products`, `inventory`, `market`, `marketplace`, `jobs`, `loans`, `profile`, `villager`), Razorpay signature verification, and helper scripts under `server/scripts/`.
+
+```bash
+# Verify client lint and production build
+cd client
+npm run lint
+npm run build
+```
 
 ---
 
-## Author
-
-**Kaushal Patil** · [GitHub](https://github.com/Kaushalpatil301) · [kaushalpatil301@gmail.com](mailto:kaushalpatil301@gmail.com)
-
-## License
-
-Distributed under the [MIT License](LICENSE).
+**Author:** Kaushal Patil · [GitHub](https://github.com/Kaushalpatil301) · [kaushalpatil301@gmail.com](mailto:kaushalpatil301@gmail.com) · [MIT License](LICENSE)
